@@ -1,0 +1,24 @@
+# Corrections and regression evidence
+
+The original code was exercised using disposable records. The unknown teacher returned 500. An accepted student with a 2020 expiration logged in successfully and bought a month. A 0.10 charge against 0.30 returned 409 and 0.19999999999999998. Deleting that month left its lecture in place. Other findings below follow from source review.
+
+| Cause                                                                                       | Change                                                                           | Test name fragment                          |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------- |
+| Password comparison ran before input and account checks                                     | Validate first and compare only with an existing hash                            | validation, origin policy                   |
+| Session contained a password and retained the old ID. Logout cleared the wrong cookie       | Regenerate, persist only role identity and clear custom.sid                      | logout replay                               |
+| Teacher provisioning lacked an administrator gate                                           | Require a separate server credential                                             | admin, login                                |
+| Unfiltered teacher documents exposed hashes                                                 | Explicit public fields and opt-in password query                                 | admin, login                                |
+| Waiting and expiry were mutually exclusive branches                                         | Apply expiration independently at login and purchase                             | waiting, approval                           |
+| Renewal omitted status and repeated acceptance extended access                              | Guard transitions and update the period together                                 | expiration and renewal                      |
+| Student queries could load another teacher's record before checking ownership               | Scope reads and writes to assignedTeacher                                        | teacher ownership                           |
+| Two device claims could overwrite each other                                                | Conditional first-device binding                                                 | device race                                 |
+| Balance used floating point subtraction and the success path sent 409                       | Integer minor units and 200 success                                              | decimal balance                             |
+| Independent reads and saves could lose purchases or approvals                               | Transactions and conditional updates                                             | two independent orders, purchases, approval |
+| A month number could grant access after a grade change or ID reuse                          | Preserve per-grade history and reserve retired numbers                           | grade transition, legacy migration          |
+| Content IDs depended on a stale maximum and inconsistent grade types                        | Normalize IDs and serialize counter changes with writes                          | concurrent creation                         |
+| Month deletion compared a lecture ID with a month ID                                        | Pull matching monthId and grade, including linked sliders                        | cascade by monthId                          |
+| Child deletion could span grades                                                            | Require a unique match or return 409                                             | ambiguous deletion                          |
+| Unchecked parent and external data                                                          | Validate grade and month, parse allowed video hosts and handle upstream failures | YouTube URLs, external failure              |
+| Student required flags were misspelled and generated codes lacked guaranteed uniqueness     | Schema validation, unique indexes and bounded conflict retries                   | unique collision, legacy migration          |
+| Error handler preceded routes and exposed diagnostic data                                   | Final middleware sends sanitized failures                                        | error responses                             |
+| Connection failures could leave a listener running and serverless startup created listeners | Await initialization and split adapters                                          | server, migration CLI                       |

@@ -1,306 +1,34 @@
- Project Documentation - Node.js Educational Platform
+# The Prof education API
 
- Overview
+Express 5, JavaScript, Mongoose 9 and MongoDB. This distribution targets the 21 routes in commit `073d78a773973eec72a1f80464eeb9ffb5ae1cfd`. Read [the migration guide](MIGRATION_GUIDE.md) before connecting to existing data.
 
-This Node.js project is part of an online educational platform that provides:
+## Local setup
 
-Student login and authentication
+1. Use Node 24 with npm 11. Run `npm ci` in the directory containing package.json. Keep bcrypt installation enabled.
+2. Use a disposable MongoDB replica set or a dedicated Atlas development database. Transactions require a replica set or sharded cluster. For a local example with mongod and mongosh installed, run the following in separate terminals. Use an empty directory on first setup.
 
-Teacher registration and management
+```sh
+mkdir -p ../prof-local-db
+mongod --dbpath ../prof-local-db --bind_ip 127.0.0.1 --port 27017 --replSet rs0
+```
 
-Month/class purchasing logic for students
+```sh
+mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+cp .env.example .env
+```
 
-Role-based data access with encryption
+3. Set the database URI including a database name. Supply a YouTube Data API key. For a new database only, generate independent secrets locally, for example using `openssl rand -hex 32` separately for SESSION_SECRET and ADMIN_API_KEY. Use `openssl rand -base64 24` for SECRET_KEY and `openssl rand -base64 12` for initialization_vector_key. These last two strings are interpreted literally as UTF-8 bytes. Never commit real values.
+4. Match APP_TIMEZONE to the previous server's IANA timezone. Set ALLOWED_ORIGINS to exact comma-separated browser origins including the API origin if it hosts a UI. No trailing slash. Native clients may omit Origin. Keep TRUST_PROXY_HOPS at zero for a direct connection.
+5. Run `npm run migrate -- --dry-run` and review the counts. For existing data, follow the guide. Run `npm run dev` for watch mode or `npm start` for the local HTTP listener. The default port is 5000. A GET to /theprof/teachers/see/requested/from/student without a session should return 401.
 
-It utilizes Express.js, MongoDB, and bcrypt for secure authentication, with a focus on student-teacher interactions.
+## Testing and delivery
 
- Description 
+Run `npm run check` for lint, formatting checks and tests. `npm run format` rewrites formatting. `npm test` and `npm run test:coverage` launch a fresh local replica set. The first run can download a MongoDB binary. To use an installed version set MONGOMS_SYSTEM_BINARY to the absolute executable path and MONGOMS_VERSION to its matching version. Tests never use the configured application URI. Run `npm audit` independently.
 
-A secure educational backend system designed for managing teachers and students, offering encrypted data handling, subscription control, and mobile device-based access restriction. Teachers can upload educational content, while students can register, sign in, and purchase months/classes.
+## Deployment
 
- Project Structure
+Use `npm ci --omit=dev` and `npm start` for a persistent HTTP service. Terminate TLS at a trusted proxy, set NODE_ENV=production, supply HTTPS origins and set TRUST_PROXY_HOPS to the verified proxy count. Restrict direct access to the origin server. Test the Secure cookie in a browser. Use a same-site API hostname. Keep the administrative key in a privileged server or operator tool.
 
-project-root/
-├── controllers/
-│   ├── login.js         
-│   ├── applicant.js      
-│   ├── admin.js        
-│   └── master.js  
-├── routes/
-│   ├── login.js        
-│   ├── applicant.js    
-│   ├── admin.js     
-│   └── master.js      
-├── models/
-│   ├── users.js
-│   └── teachers.js       
-├── utilitie/
-│   └── cryptoUtil.js     
-├── server.js           
+For Vercel, use the extracted project root, Node 24 and the supplied vercel.json rewrite to api/index.js. Configure environment values in project settings, network access to the database, a stable session secret and an appropriate connection budget per instance. Use a preview environment and a separate staging database first. Verify proxy forwarding, cookie persistence, an authorized purchase and YouTube metadata before switching traffic. Startup creates indexes and requires the corresponding permissions. Review the [test report](TEST_REPORT.md) for deployment limits.
 
- Features
-
- Teacher Registration (admin.js)
-
-Registers a new teacher with:
-
-Encrypted phone number
-
-Auto-generated unique teacher ID
-
-Hashed password using bcrypt
-
-Route: POST /theprof/admin/Create/New/Teacher
-
- Student Admission (applicant.js)
-
-Student requests registration linked to a teacher
-
-Generates a unique student code
-
-Encrypts student phone numbers
-
-Status-based flow: Waiting, Expired, Active
-
-Routes:
-
-POST /theprof/students/Request/New/Acceptance
-
-POST /theprof/students/GetTeacherDataByCode
-
-POST /theprof/students/BuyMonth
-
- Student Login (login.js)
-
-Authenticates by:
-
-Validating studentCode and deviceID
-
-Checking if code expired
-
-Verifying assigned teacher exists
-
-Filters:
-
-Available months/classes based on student grade
-
-Decrypts encrypted fields (class titles, URLs, etc.)
-
-Routes:
-
-POST /theprof/students/GetTeacherDataByCode
-
-POST /theprof/students/BuyMonth
-
- Teacher Panel Features (master.js)
-
-Authentication & Dashboard Management
-
-Student activation, month & lecture management
-
-Notifications and sliders
-
-Routes:
-
-POST /theprof/teachers/login
-
-POST /theprof/teachers/Create/NewStudent
-
-PUT /theprof/teachers/Update/Student
-
-PUT /theprof/teachers/Update/StudentActivationDate
-
-POST /theprof/teachers/Create/Month
-
-POST /theprof/teachers/Create/Lecture
-
-POST /theprof/teachers/Create/Notification
-
-POST /theprof/teachers/Create/Slider
-
-DELETE /theprof/teachers/Delete/Month
-
-DELETE /theprof/teachers/Delete/Lecture
-
-DELETE /theprof/teachers/Delete/Slider
-
-DELETE /theprof/teachers/Delete/Notification
-
-GET /theprof/teachers/see/requested/from/student
-
-POST /theprof/teachers/accept/requested/from/student
-
- Purchasing Logic (getMonth)
-
-Validates student and teacher
-
-Ensures correct grade and device
-
-Deducts balance and updates purchased months
-
- Security Highlights
-
-bcrypt for password hashing
-
-AES encryption for sensitive fields like phone numbers
-
-Device-based session validation to prevent misuse
-
- Installation & Usage
-
-1. Clone Repository
-
-git clone https://github.com/E-AHMED-MUKHTAR/theprof-v2-api-.git
-
-2. Install Dependencies
-
-npm install
-
-3. Create .env
-
-MONGO_URI
-SESSION_SECRET
-
-4. Run Server
-
-npm start
-
- API Endpoints Summary
-
-Route
-
-Method
-
-Description
-
-/theprof/admin/Create/New/Teacher
-
-POST
-
-Register a new teacher
-
-/theprof/students/GetTeacherDataByCode
-
-POST
-
-Login student / fetch teacher data
-
-/theprof/students/BuyMonth
-
-POST
-
-Student purchases a month
-
-/theprof/students/Request/New/Acceptance
-
-POST
-
-Student registration request
-
-/theprof/teachers/login
-
-POST
-
-Teacher login
-
-/theprof/teachers/Create/NewStudent
-
-POST
-
-Create a new student
-
-/theprof/teachers/Update/Student
-
-PUT
-
-Update student info
-
-/theprof/teachers/Update/StudentActivationDate
-
-PUT
-
-Update activation date
-
-/theprof/teachers/Create/Month
-
-POST
-
-Create a new month
-
-/theprof/teachers/Create/Lecture
-
-POST
-
-Create a new lecture
-
-/theprof/teachers/Create/Notification
-
-POST
-
-Create a notification
-
-/theprof/teachers/Create/Slider
-
-POST
-
-Create a slider item
-
-/theprof/teachers/Delete/Month
-
-DELETE
-
-Delete a month
-
-/theprof/teachers/Delete/Lecture
-
-DELETE
-
-Delete a lecture
-
-/theprof/teachers/Delete/Slider
-
-DELETE
-
-Delete a slider
-
-/theprof/teachers/Delete/Notification
-
-DELETE
-
-Delete a notification
-
-/theprof/teachers/see/requested/from/student
-
-GET
-
-View pending student requests
-
-/theprof/teachers/accept/requested/from/student
-
-POST
-
-Accept a student request
-
- Technologies Used
-
-Node.js + Express
-
-MongoDB + Mongoose
-
-bcryptjs
-
-dayjs + moment
-
-express-session
-
-crypto
-
- Author
-
-Developed by Ahmed Mukhtar
-
-LinkedIn Profile www.linkedin.com/in/ahmd-mukhtar
-
- License
-
-This project is licensed under the MIT License.
+[API reference](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [Bug fixes](BUG_FIXES.md) · [Refactoring](REFACTORING_REPORT.md) · [Performance](PERFORMANCE_REPORT.md) · [Security](SECURITY_REPORT.md)
